@@ -12,7 +12,7 @@
 namespace sge {
 namespace editor_server {
 struct Session : std::enable_shared_from_this<Session> {
-  Session(asio::io_service& io, EditorServerSystem::Data& system_data)
+  Session(asio::io_context& io, EditorServerSystem::Data& system_data)
       : socket(io), _system_data(&system_data) {}
   ~Session() {
     socket.close();

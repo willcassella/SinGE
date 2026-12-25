@@ -18,7 +18,7 @@ struct EditorServerSystem::Data {
  public:
   SystemFrame* frame;
   Scene* scene;
-  asio::io_service io;
+  asio::io_context io;
 
  private:
   tcp::acceptor _acceptor;
