@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <filesystem>
 #include <iostream>
 
 #include <GLFW/glfw3.h>
@@ -19,7 +20,6 @@
 #include "lib/resource/archives/json_archive.h"
 #include "lib/resource/resources/material.h"
 #include "lib/resource/resources/static_mesh.h"
-#include "lib/resource/resources/texture.h"
 
 int main(int argc, char* argv[]) {
   // Make sure we have a config file
@@ -27,6 +27,10 @@ int main(int argc, char* argv[]) {
   sge::JsonArchive config;
   auto loaded_config = config.from_file(argv[1]);
   assert(loaded_config);
+
+  // Resolve all content paths relative to the config file, including those nested in scenes and materials
+  std::filesystem::current_path(std::filesystem::absolute(argv[1]).parent_path());
+
   auto* config_reader = config.read_root();
 
   // Initialize GLFW3
@@ -65,7 +69,6 @@ int main(int argc, char* argv[]) {
   type_db.new_type<sge::Quat>();
   type_db.new_type<sge::StaticMesh>();
   type_db.new_type<sge::Material>();
-  type_db.new_type<sge::Texture>();
   type_db.new_type<sge::CStaticMesh::LightmaskMode>();
   type_db.new_type<sge::CSpotlight::Shape>();
   type_db.new_type<sge::color::RGBF32>();
@@ -115,7 +118,12 @@ int main(int argc, char* argv[]) {
   std::string scene_path;
   if (config_reader->object_member("scene", scene_path)) {
     sge::JsonArchive scene_archive;
-    scene_archive.from_file(scene_path.c_str());
+    if (!scene_archive.from_file(scene_path.c_str())) {
+      std::cerr << "GLEditorServer: Could not load scene '" << scene_path
+                << "' (working directory: " << std::filesystem::current_path().string() << ")" << std::endl;
+      glfwTerminate();
+      return EXIT_FAILURE;
+    }
     scene_archive.deserialize_root(scene);
   }
 

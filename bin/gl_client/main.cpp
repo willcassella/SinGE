@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <chrono>
+#include <filesystem>
 #include <iostream>
 
 #include <GLFW/glfw3.h>
@@ -96,12 +97,28 @@ static void axis_input_response(
   }
 }
 
+static bool load_scene(sge::Scene& scene, const std::string& path) {
+  sge::JsonArchive scene_archive;
+  if (!scene_archive.from_file(path.c_str())) {
+    std::cerr << "Could not load scene '" << path
+              << "' (working directory: " << std::filesystem::current_path().string() << ")" << std::endl;
+    return false;
+  }
+
+  scene_archive.deserialize_root(scene);
+  return true;
+}
+
 int main(int argc, char* argv[]) {
   // Make sure we have a config file
   assert(argc == 2);
   sge::JsonArchive config;
   auto loaded_config = config.from_file(argv[1]);
   assert(loaded_config);
+
+  // Resolve all content paths relative to the config file, including those nested in scenes and materials
+  std::filesystem::current_path(std::filesystem::absolute(argv[1]).parent_path());
+
   auto* config_reader = config.read_root();
 
   // Initialize GLFW3
@@ -202,9 +219,10 @@ int main(int argc, char* argv[]) {
   // Load the scene
   std::string scene_path;
   if (config_reader->object_member("scene", scene_path)) {
-    sge::JsonArchive scene_archive;
-    scene_archive.from_file(scene_path.c_str());
-    scene_archive.deserialize_root(scene);
+    if (!load_scene(scene, scene_path)) {
+      glfwTerminate();
+      return EXIT_FAILURE;
+    }
   }
 
   // Store the last time we printed out frame time
@@ -239,9 +257,10 @@ int main(int argc, char* argv[]) {
       change_level_system.reset();
 
       // Load new scene
-      sge::JsonArchive scene_archive;
-      scene_archive.from_file(change_level_target.c_str());
-      scene_archive.deserialize_root(scene);
+      if (!load_scene(scene, change_level_target)) {
+        glfwTerminate();
+        return EXIT_FAILURE;
+      }
     }
 
     glfwSwapBuffers(window);
